@@ -102,3 +102,8 @@ section, .side-card { background: var(--card); border-radius: 22px; box-shadow: 
 /* responsive (kept last so it wins) */
 @media (max-width: 1320px) { .layout { grid-template-columns: 300px 1fr; } .side { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; } }
 @media (max-width: 860px) { .layout { grid-template-columns: 1fr; padding: 14px; } .side { grid-template-columns: 1fr; } .topbar { padding: 12px 14px; flex-wrap: wrap; gap: 10px; } }
+
+/* booking type tag in the latest-bookings table */
+.kind { display: inline-block; font-size: .7rem; padding: 1px 6px; margin-right: 5px; border-radius: 6px;
+        background: #e6f3fb; color: #1b7fbd; vertical-align: 1px; }
+.kind.coach { background: #fdf0e1; color: #b0650f; }

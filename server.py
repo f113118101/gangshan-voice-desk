@@ -40,7 +40,7 @@ def status():
 @server.get("/api/bookings")
 def bookings():
     g_rows, p_rows = classic.booking_tables()
-    return JSONResponse({"group": g_rows[:8], "private": p_rows[:8]})
+    return JSONResponse({"group": g_rows[:10], "private": p_rows[:10]})  # the page merges them, newest first
 
 
 @server.websocket("/ws/live")

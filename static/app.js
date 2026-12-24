@@ -221,11 +221,13 @@ const ST_ZH = { enrolled: "已報名", waitlist: "候補中", cancelled: "已取
 async function loadBookings(fresh = false) {
   try {
     const r = await (await fetch("/api/bookings")).json();
-    const rows = [...r.group.map((g) => ({ id: `G${g[0]}`, what: g[1], when: g[2], st: g[3], who: g[4] })),
-                  ...r.private.map((p) => ({ id: `P${p[0]}`, what: `教練 ${p[1]}`, when: `${p[2]} ${p[3]}`, st: p[4], who: p[5] }))]
+    // Group classes and private coach sessions together, newest booking first (so a new private session shows too)
+    const rows = [...r.group.map((g) => ({ id: `G${g[0]}`, n: g[0], kind: "團課", what: g[1], when: g[2], st: g[3], who: g[4], at: g[6] || "" })),
+                  ...r.private.map((p) => ({ id: `P${p[0]}`, n: p[0], kind: "教練", what: p[1], when: `${p[2]} ${p[3]}`, st: p[4], who: p[5], at: p[7] || "" }))]
+      .sort((a, b) => (b.at.localeCompare(a.at)) || (b.n - a.n))
       .slice(0, 8);
     $("bookings").innerHTML = `<table><tr><th>編號</th><th>內容</th><th>時間</th><th>狀態</th><th>姓名</th></tr>${rows
-      .map((x, i) => `<tr class="${fresh && i === 0 ? "fresh" : ""}"><td>${x.id}</td><td>${x.what}</td><td>${x.when}</td><td>${ST_ZH[x.st] || x.st}</td><td>${x.who}</td></tr>`)
+      .map((x, i) => `<tr class="${fresh && i === 0 ? "fresh" : ""}"><td>${x.id}</td><td><span class="kind ${x.kind === "教練" ? "coach" : ""}">${x.kind}</span>${x.what}</td><td>${x.when}</td><td>${ST_ZH[x.st] || x.st}</td><td>${x.who}</td></tr>`)
       .join("")}</table>`;
   } catch (e) { $("bookings").textContent = "無法讀取預約資料"; }
 }

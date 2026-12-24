@@ -38,7 +38,7 @@ VOICE_RULES = """
 - Names can be misheard: before a booking, spell back the name and ask the caller to confirm.
 - While you wait for a tool, you may say one short filler such as 「我幫您查一下」.
 - search_rules: put the caller's whole question in "query", with the who / what / which place, for example 「游泳池可以帶五歲小孩嗎 兒童入池規定」, never a single word like 「游泳池」. If nothing is found, try once more with other words before you say there is no data.
-- At the very start, greet the caller in one sentence: 「您好，這裡是岡山運動中心語音客服，請問需要什麼服務？」
+- When asked to greet at the start, say one sentence: 「您好，這裡是岡山運動中心語音客服，請問需要什麼服務？」 If the caller's first message is already a question, answer it directly without a greeting.
 """
 
 
@@ -138,7 +138,9 @@ async def bridge(ws):
     async with client.aio.live.connect(model=LIVE_MODEL, config=_config()) as session:
         await send({"type": "ready", "model": LIVE_MODEL})
         # Ask the model to greet first, so the caller hears that the line is open.
-        await session.send_realtime_input(text="（來電已接通，請用一句話問候）")
+        # Skip it when the caller starts the call with a typed or clicked question (?greet=0).
+        if ws.query_params.get("greet", "1") != "0":
+            await session.send_realtime_input(text="（來電已接通，請用一句話問候）")
         state = {"last_user_audio": None, "first_audio_logged": False}
 
         async def upstream():

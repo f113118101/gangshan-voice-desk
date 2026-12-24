@@ -10,7 +10,23 @@ const TOOL_ZH = {
 
 const ICON_PHONE = '<svg viewBox="0 0 24 24"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1l-2.3 2.2z"/></svg>';
 const ICON_STOP = '<svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>';
-let pendingQuestion = null;  // a suggestion clicked before the call was connected
+let pendingQuestion = null;  // a question typed or clicked before the call was connected
+let pendingLabel = "您";      // how that question is labelled in the captions
+let textOnly = false;         // true when the microphone cannot be used (typing mode)
+let micProblem = "";          // why the microphone cannot be used, in words the caller can act on
+
+// Explain why the browser gave no microphone, and what to do about it
+function micHelp(e) {
+  if (!navigator.mediaDevices || !window.isSecureContext)
+    return "這個網址不能用麥克風：請用 http://127.0.0.1:8000 或 http://localhost:8000 開啟";
+  if (e && e.name === "NotAllowedError")
+    return "麥克風被瀏覽器封鎖了：點網址列左邊的圖示 →「麥克風」改成允許，再重新整理。Claude 內建的瀏覽器窗格不能用麥克風，請用 Chrome 或 Edge 開啟";
+  if (e && (e.name === "NotFoundError" || e.name === "OverconstrainedError"))
+    return "找不到麥克風：請確認麥克風或耳機有接上，並在 Windows 設定 → 隱私權 → 麥克風 允許瀏覽器使用";
+  if (e && e.name === "NotReadableError")
+    return "麥克風正在被其他程式使用（例如 Teams、Discord），請先關掉再試";
+  return `麥克風無法使用（${e && e.name ? e.name : "未知原因"}）`;
+}
 let ws = null, micCtx = null, micStream = null, worklet = null, playCtx = null;
 let playHead = 0, sources = [], callStart = 0, timer = null;
 let userBubble = null, botBubble = null, lastSpeaker = null;
@@ -33,7 +49,7 @@ function addText(el, text) {
   t.textContent += text;
   $("transcript").scrollTop = $("transcript").scrollHeight;
 }
-function note(text) { const el = bubble("note"); el.textContent = text; }
+function note(text, warn = false) { const el = bubble("note"); el.textContent = text; if (warn) el.classList.add("warn"); }
 
 // ---------- audio out: 24 kHz PCM chunks played back to back ----------
 function playPcm(buf) {
@@ -59,27 +75,32 @@ function stopPlayback() {
 }
 function speaking(on) {
   document.querySelector(".orb-wrap").classList.toggle("speaking", on);
-  if (ws) setStatus(on ? "客服說話中…（可以直接插話）" : "正在聽您說…", "");
+  if (ws) setStatus(on ? "客服說話中…（可以直接插話）" : (textOnly ? "已接通（打字模式）" : "正在聽您說…"), "");
 }
 
 // ---------- call control ----------
 async function startCall() {
+  // The microphone is optional: without it the call still works by typing, and the agent still answers by voice.
+  textOnly = false; micProblem = "";
   try {
     micStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
-  } catch (e) { setStatus("無法使用麥克風", "請允許瀏覽器使用麥克風後再試一次"); return; }
-  micCtx = new AudioContext({ sampleRate: 16000 });
+  } catch (e) { micStream = null; textOnly = true; micProblem = micHelp(e); }
   playCtx = new AudioContext({ sampleRate: 24000 });
-  await micCtx.audioWorklet.addModule("/static/pcm-worklet.js");
-  const src = micCtx.createMediaStreamSource(micStream);
-  worklet = new AudioWorkletNode(micCtx, "pcm-capture");
-  src.connect(worklet);
+  if (micStream) {
+    micCtx = new AudioContext({ sampleRate: 16000 });
+    await micCtx.audioWorklet.addModule("/static/pcm-worklet.js");
+    const src = micCtx.createMediaStreamSource(micStream);
+    worklet = new AudioWorkletNode(micCtx, "pcm-capture");
+    src.connect(worklet);
+  }
 
-  ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws/live`);
+  const greet = pendingQuestion ? "0" : "1";  // starting with a question: answer it, no greeting first
+  ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws/live?greet=${greet}`);
   ws.binaryType = "arraybuffer";
   ws.onopen = () => setStatus("接通中…", "");
   ws.onmessage = (ev) => (typeof ev.data === "string" ? onEvent(JSON.parse(ev.data)) : playPcm(ev.data));
   ws.onclose = () => endCall(false);
-  worklet.port.onmessage = (e) => {
+  if (micStream) worklet.port.onmessage = (e) => {
     if (e.data.pcm && ws && ws.readyState === 1) ws.send(e.data.pcm);
     if (e.data.level !== undefined) ringLevel(e.data.level);
   };
@@ -93,11 +114,13 @@ async function startCall() {
     $("time-badge").textContent = `通話 ${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
   }, 500);
   note("—— 通話開始 ——");
+  if (textOnly) note(`🎤 ${micProblem}。現在先用打字模式，客服一樣會用語音回答。`, true);
 }
 
 function endCall(sendHangup = true) {
   pendingQuestion = null;
   if (!ws && !micStream) return;
+  worklet = null;
   if (sendHangup && ws && ws.readyState === 1) ws.send(JSON.stringify({ type: "hangup" }));
   try { ws && ws.close(); } catch (e) {}
   ws = null;
@@ -126,8 +149,9 @@ function ringLevel(level) {
 function onEvent(e) {
   switch (e.type) {
     case "ready":
-      setStatus("正在聽您說…", "說完稍停一下，客服就會回答");
-      if (pendingQuestion) { sendText(pendingQuestion, "您（點選問題）"); pendingQuestion = null; }
+      if (textOnly) setStatus("已接通（打字模式）", "麥克風無法使用，請在右邊打字，客服會用語音回答");
+      else setStatus("正在聽您說…", "說完稍停一下，客服就會回答");
+      if (pendingQuestion) { sendText(pendingQuestion, pendingLabel); pendingQuestion = null; }
       break;
     case "user_text":
       if (lastSpeaker !== "user" || !userBubble) { userBubble = bubble("user", "您"); lastSpeaker = "user"; }
@@ -218,9 +242,9 @@ $("type-form").onsubmit = (ev) => {
   ev.preventDefault();
   const text = $("type-input").value.trim();
   if (!text) return;
-  if (!ws || ws.readyState !== 1) { note("請先按通話按鈕接通，再打字補充"); return; }
-  sendText(text, "您（打字）");
   $("type-input").value = "";
+  if (ws && ws.readyState === 1) sendText(text, "您（打字）");
+  else { pendingQuestion = text; pendingLabel = "您（打字）"; if (!ws) startCall(); }  // connect first, then send
 };
 // Suggestion buttons: ask at once during a call, or start the call and ask when connected
 document.querySelectorAll(".chip").forEach((chip) => {
@@ -229,7 +253,7 @@ document.querySelectorAll(".chip").forEach((chip) => {
     chip.classList.add("sent");
     setTimeout(() => chip.classList.remove("sent"), 600);
     if (ws && ws.readyState === 1) sendText(text, "您（點選問題）");
-    else { pendingQuestion = text; if (!ws) startCall(); }
+    else { pendingQuestion = text; pendingLabel = "您（點選問題）"; if (!ws) startCall(); }
   };
 });
 fetch("/api/status").then((r) => r.json()).then((s) => {

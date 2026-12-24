@@ -1,0 +1,7 @@
+id,question,acceptable_tools,category,expected_amount
+R1,游泳池一定要戴泳帽嗎？小孩可以自己下水嗎？,search_rules,rag,
+R2,團體課沒有湊到開課人數會怎樣？,search_rules|list_group_classes,rag,
+R3,颱風天中心有開嗎？已經預約的場地怎麼辦？,search_rules,rag,
+R4,我的月卡可以借給朋友用嗎？,search_rules,rag,
+R5,私人教練課前一天臨時取消會被扣堂嗎？,search_rules|get_center_info,rag,
+R6,健身房可以帶私人教練來教我嗎？,search_rules|get_center_info,rag,

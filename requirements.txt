@@ -1,0 +1,7 @@
+gradio>=6,<7
+openai>=1.40
+python-dotenv>=1.0
+edge-tts>=7.0
+opencc-python-reimplemented>=0.1.7
+google-genai>=1.20
+pytest>=8

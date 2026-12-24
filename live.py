@@ -156,7 +156,9 @@ async def bridge(ws):
                     data = json.loads(msg["text"])
                     if data.get("type") == "hangup":
                         return
-                    if data.get("type") == "text" and data.get("text"):  # typed message during the call
+                    if data.get("type") == "text" and data.get("text"):  # typed or clicked question during the call
+                        state["last_user_audio"] = time.perf_counter()  # measure the reply delay from here too
+                        state["first_audio_logged"] = False
                         await session.send_realtime_input(text=data["text"])
 
         async def downstream():

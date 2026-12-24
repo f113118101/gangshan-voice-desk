@@ -53,7 +53,13 @@ section, .side-card { background: var(--card); border-radius: 22px; box-shadow: 
 .badge.good { background: #e6f6ef; color: var(--ok); }
 .chips { margin-top: 18px; display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
 .chips-title { width: 100%; font-size: .85rem; color: var(--muted); margin-bottom: 2px; }
-.chip { font-size: .85rem; padding: 6px 12px; border-radius: 999px; background: var(--mint); color: var(--navy); }
+.chip { font: inherit; font-size: .85rem; padding: 6px 12px; border-radius: 999px; background: var(--mint); color: var(--navy);
+        border: 1px solid transparent; cursor: pointer; user-select: none;
+        transition: background .15s, border-color .15s, transform .1s, box-shadow .15s; }
+.chip:hover { border-color: #2fb5c6; background: #ffffff; box-shadow: 0 2px 8px rgba(27,127,189,.15); }
+.chip:active { transform: scale(.96); }
+.chip:focus-visible { outline: 2px solid #1b7fbd; outline-offset: 2px; }
+.chip.sent { background: #1b7fbd; color: #fff; }
 
 .transcript-card { display: flex; flex-direction: column; padding: 18px 20px; min-height: 620px; }
 .card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }

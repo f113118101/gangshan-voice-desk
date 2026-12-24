@@ -10,6 +10,7 @@ const TOOL_ZH = {
 
 const ICON_PHONE = '<svg viewBox="0 0 24 24"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1l-2.3 2.2z"/></svg>';
 const ICON_STOP = '<svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>';
+let pendingQuestion = null;  // a suggestion clicked before the call was connected
 let ws = null, micCtx = null, micStream = null, worklet = null, playCtx = null;
 let playHead = 0, sources = [], callStart = 0, timer = null;
 let userBubble = null, botBubble = null, lastSpeaker = null;
@@ -95,6 +96,7 @@ async function startCall() {
 }
 
 function endCall(sendHangup = true) {
+  pendingQuestion = null;
   if (!ws && !micStream) return;
   if (sendHangup && ws && ws.readyState === 1) ws.send(JSON.stringify({ type: "hangup" }));
   try { ws && ws.close(); } catch (e) {}
@@ -125,6 +127,7 @@ function onEvent(e) {
   switch (e.type) {
     case "ready":
       setStatus("正在聽您說…", "說完稍停一下，客服就會回答");
+      if (pendingQuestion) { sendText(pendingQuestion, "您（點選問題）"); pendingQuestion = null; }
       break;
     case "user_text":
       if (lastSpeaker !== "user" || !userBubble) { userBubble = bubble("user", "您"); lastSpeaker = "user"; }
@@ -205,15 +208,30 @@ async function loadBookings(fresh = false) {
 
 $("call-btn").onclick = () => (ws ? endCall() : startCall());
 $("refresh-btn").onclick = () => loadBookings();
+// Send a typed or clicked question into the call (the agent answers by voice as usual)
+function sendText(text, label) {
+  stopPlayback();  // asking something new cuts off the current answer, like speaking would
+  ws.send(JSON.stringify({ type: "text", text }));
+  const el = bubble("user", label); addText(el, text); lastSpeaker = null;
+}
 $("type-form").onsubmit = (ev) => {
   ev.preventDefault();
   const text = $("type-input").value.trim();
   if (!text) return;
   if (!ws || ws.readyState !== 1) { note("請先按通話按鈕接通，再打字補充"); return; }
-  ws.send(JSON.stringify({ type: "text", text }));
-  const el = bubble("user", "您（打字）"); addText(el, text); lastSpeaker = null;
+  sendText(text, "您（打字）");
   $("type-input").value = "";
 };
+// Suggestion buttons: ask at once during a call, or start the call and ask when connected
+document.querySelectorAll(".chip").forEach((chip) => {
+  chip.onclick = () => {
+    const text = chip.textContent.trim();
+    chip.classList.add("sent");
+    setTimeout(() => chip.classList.remove("sent"), 600);
+    if (ws && ws.readyState === 1) sendText(text, "您（點選問題）");
+    else { pendingQuestion = text; if (!ws) startCall(); }
+  };
+});
 fetch("/api/status").then((r) => r.json()).then((s) => {
   const pill = $("model-pill");
   pill.textContent = s.live_ready ? `Gemini Live · ${s.tools} 個工具已連接` : "尚未設定 GEMINI_API_KEY";

@@ -37,7 +37,7 @@ CSS = """
        border-radius: 18px; padding: 22px 28px; margin-bottom: 6px;}
 #hero h1 {color: white; margin: 0 0 4px 0; font-size: 1.9em;}
 #hero p {color: #e6f4ff; margin: 0;}
-#mic-card {border: 2px solid #1b7fbd; border-radius: 16px; padding: 10px; background: #f3f9ff;}
+#mic-card {border: 2px solid #1b7fbd; border-radius: 16px; padding: 10px;}
 #chat {border-radius: 16px;}
 .panel-title {font-weight: 700; font-size: 1.05em; margin-top: 4px;}
 #ex-row button {border-radius: 999px !important; font-size: 0.9em;}
@@ -46,7 +46,8 @@ footer {display: none !important;}
 
 HERO = """<div id="hero">
 <h1>🎙️ 岡山運動中心 語音客服</h1>
-<p>用說的就好：問價格、場館規則、團課名額，或直接預約課程。 · 高雄市岡山區中山南路169號 · (07) 625-0666</p>
+<p>一問一答模式（學校 iAI：Whisper → Furen-large → 語音）。用說的就好：問價格、場館規則、團課名額，或直接預約課程。</p>
+<p style="margin-top:8px"><a href="/" style="color:white;font-weight:700">⚡ 切換到即時通話模式 →</a></p>
 </div>"""
 
 
@@ -56,7 +57,7 @@ def _chatbot(**kwargs):
     return gr.Chatbot(**kwargs)
 
 
-def timing_text(trace, asr=None, tts=None, total=None):
+def timing_text(trace, asr=None, tts=None, total=None, model=None):
     """Seconds for each stage: ASR, every LLM / tool step, TTS."""
     lines = ["| 階段 | 內容 | 秒 |", "|---|---|---|"]
     if asr is not None:
@@ -75,6 +76,9 @@ def timing_text(trace, asr=None, tts=None, total=None):
         lines.append(f"| 🔊 語音合成 | {tts[1] or '失敗'} | {tts[0]:.2f} |")
     if total is not None:
         lines.append(f"\n**這一輪總共 {total:.1f} 秒**")
+    if model:
+        backup = model != agent.MODEL_NAME
+        lines.append(f"\n🧠 回答模型：`{model}`" + ("（學校模型逾時，自動改用備援模型）" if backup else ""))
     src = rule_sources(trace or [])
     if src:
         lines.append("\n**📚 規章出處（RAG）**\n" + src)
@@ -147,7 +151,7 @@ def run_turn(user_text, chat_history, llm_history, speak, from_voice, asr_info=N
         bot["content"] = reply
         audio, tts = path, (sec, engine)
     yield (chat_history, llm_history, trace or [{"note": "no tool called"}],
-           timing_text(trace, asr_sec, tts, time.perf_counter() - t0), audio, heard)
+           timing_text(trace, asr_sec, tts, time.perf_counter() - t0, agent.last_model), audio, heard)
 
 
 def on_voice(audio_path, chat_history, llm_history, speak):

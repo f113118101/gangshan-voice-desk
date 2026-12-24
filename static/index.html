@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>岡山運動中心 語音客服 · Gangshan Voice Desk</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">🏊</div>
+      <div>
+        <div class="brand-name">岡山運動中心 語音客服</div>
+        <div class="brand-sub">Gangshan Sports Center · Voice Desk</div>
+      </div>
+    </div>
+    <nav class="modes">
+      <span class="mode active">⚡ 即時通話</span>
+      <a class="mode" href="/classic/?__theme=light" target="_blank" rel="noopener">🎙️ 一問一答模式</a>
+    </nav>
+  </header>
+
+  <main class="layout">
+    <section class="call-card">
+      <div class="pill" id="model-pill">連線中…</div>
+      <div class="orb-wrap">
+        <div class="ring r1"></div><div class="ring r2"></div><div class="ring r3"></div>
+        <button id="call-btn" class="orb" aria-label="開始通話">
+          <span class="orb-icon" id="orb-icon"><svg viewBox="0 0 24 24"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1l-2.3 2.2z"/></svg></span>
+        </button>
+      </div>
+      <div class="call-status" id="call-status">點一下，開始跟客服說話</div>
+      <div class="call-sub" id="call-sub">可以隨時插話打斷 · 支援中文與英文</div>
+      <div class="badges">
+        <span class="badge" id="lat-badge">回應速度 —</span>
+        <span class="badge" id="time-badge">通話 00:00</span>
+      </div>
+      <div class="chips">
+        <div class="chips-title">可以這樣問</div>
+        <span class="chip">學生游泳一次多少錢？</span>
+        <span class="chip">這週六的空中瑜珈還有名額嗎？</span>
+        <span class="chip">游泳池可以帶五歲小孩嗎？</span>
+        <span class="chip">平日晚上租羽球場兩小時多少？</span>
+        <span class="chip">我想預約明天下午的私人教練</span>
+      </div>
+    </section>
+
+    <section class="transcript-card">
+      <div class="card-head">
+        <h2>💬 即時字幕</h2>
+        <span class="hint">畫面上的字幕由 Gemini 即時轉寫</span>
+      </div>
+      <div id="transcript" class="transcript">
+        <div class="empty">通話開始後，你說的話和客服的回答會出現在這裡。</div>
+      </div>
+      <form id="type-form" class="type-form">
+        <input id="type-input" placeholder="通話中也可以打字補充，例如電話號碼" autocomplete="off">
+        <button type="submit">送出</button>
+      </form>
+    </section>
+
+    <aside class="side">
+      <div class="side-card">
+        <div class="card-head"><h2>🔧 客服正在做什麼</h2></div>
+        <div id="tools" class="tools"><div class="empty small">客服查價格、查名額、查規章或預約時，步驟會顯示在這裡。</div></div>
+      </div>
+      <div class="side-card">
+        <div class="card-head"><h2>📋 最新預約</h2><button class="ghost" id="refresh-btn">重新整理</button></div>
+        <div id="bookings" class="bookings"></div>
+        <div class="tiny">姓名與電話已遮罩 · 示範資料</div>
+      </div>
+    </aside>
+  </main>
+
+  <footer class="foot">
+    Demo project for NKUST Deep Learning · 資料為示範用假資料 · 客服語音為 Gemini 合成語音（synthetic voice）
+  </footer>
+  <script src="/static/app.js"></script>
+</body>
+</html>

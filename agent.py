@@ -37,7 +37,13 @@ MAX_STEPS = int(_env("MAX_STEPS", "6"))
 #           off_kwargs（extra_body chat_template_kwargs.enable_thinking=False，實測有效）
 #           off_prompt（system prompt 開頭加 /no_think，實測對 Furen-large 無效，保留供比較）
 THINKING = _env("THINKING", "default").lower()
-LLM_TIMEOUT_SEC = 30
+LLM_TIMEOUT_SEC = int(_env("LLM_TIMEOUT_SEC", "25"))
+# Backup model: used when the main model (NKUST Furen-large) times out or fails.
+# Default: Gemini through its OpenAI-compatible endpoint, with the same GEMINI_API_KEY as the real-time mode.
+BACKUP_API_URL = _env("BACKUP_LLM_API_URL", "https://generativelanguage.googleapis.com/v1beta/openai/")
+BACKUP_MODEL = _env("BACKUP_MODEL_NAME", "gemini-3.1-flash-lite")
+BACKUP_API_KEY = _env("BACKUP_API_KEY", _env("GEMINI_API_KEY", ""))
+BACKUP_STICKY_SEC = 180  # after a failure, keep using the backup for a while instead of waiting again
 MAX_HISTORY_TURNS = 6  # 送給模型的歷史最多保留最近幾輪（以客人訊息為界，不會切斷工具呼叫）
 HISTORY_TOOL_RESULT_CHARS = 600  # 放進歷史的工具結果超過這個長度就截短
 RETRY_WAITS = (2, 4, 8)  # 429 退避秒數
@@ -87,6 +93,18 @@ class LLMError(Exception):
     pass
 
 
+_backup_client = None
+_backup_until = 0.0
+last_model = None  # the model that wrote the last reply (shown on the screen)
+
+
+def get_backup_client():
+    global _backup_client
+    if _backup_client is None and BACKUP_API_KEY:
+        _backup_client = OpenAI(base_url=BACKUP_API_URL, api_key=BACKUP_API_KEY, timeout=40, max_retries=1)
+    return _backup_client
+
+
 def get_client():
     global _client
     if _client is None:
@@ -115,15 +133,51 @@ def chat(messages, tool_schemas=None, stream=False):
         kwargs["tool_choice"] = "auto"
     if stream:
         kwargs["stream"] = True
+    global _backup_until, last_model
+    if get_backup_client() and time.time() < _backup_until:
+        return _backup_chat(kwargs)
     for attempt in range(len(RETRY_WAITS) + 1):
         try:
-            return get_client().chat.completions.create(**kwargs)
+            resp = get_client().chat.completions.create(**{**kwargs, "messages": _without_extra(kwargs["messages"])})
+            last_model = MODEL_NAME
+            return resp
         except RateLimitError as e:
             if attempt == len(RETRY_WAITS):
+                if get_backup_client():
+                    _backup_until = time.time() + BACKUP_STICKY_SEC
+                    return _backup_chat(kwargs)
                 raise LLMError(f"rate limited (429) after {attempt} retries") from e
             time.sleep(RETRY_WAITS[attempt])
-        except (APIStatusError, APIConnectionError) as e:
+        except BadRequestError as e:
             raise _wrap_error(e) from e
+        except (APIStatusError, APIConnectionError) as e:  # timeout, server error, network
+            if get_backup_client():
+                print(f"main model failed ({type(e).__name__}), switching to backup {BACKUP_MODEL}")
+                _backup_until = time.time() + BACKUP_STICKY_SEC
+                return _backup_chat(kwargs)
+            raise _wrap_error(e) from e
+
+
+def _without_extra(messages):
+    """The main model does not know Gemini's extra_content field: remove it from earlier tool calls."""
+    out = []
+    for m in messages:
+        if m.get("tool_calls"):
+            m = {**m, "tool_calls": [{k: v for k, v in tc.items() if k != "extra_content"} for tc in m["tool_calls"]]}
+        out.append(m)
+    return out
+
+
+def _backup_chat(kwargs):
+    global last_model
+    kw = {k: v for k, v in kwargs.items() if k not in ("user", "extra_body")}
+    kw["model"] = BACKUP_MODEL
+    try:
+        resp = get_backup_client().chat.completions.create(**kw)
+        last_model = BACKUP_MODEL
+        return resp
+    except (APIStatusError, APIConnectionError) as e:
+        raise _wrap_error(e) from e
 
 
 def _stream_message(messages, tool_schemas):
@@ -140,6 +194,9 @@ def _stream_message(messages, tool_schemas):
             for tc in delta.tool_calls or []:
                 c = calls.setdefault(tc.index, {"id": "", "name": "", "arguments": ""})
                 c["id"] = tc.id or c["id"]
+                extra = getattr(tc, "extra_content", None) or (getattr(tc, "model_extra", None) or {}).get("extra_content")
+                if extra:  # Gemini "thought signature": must be sent back with the tool call
+                    c["extra_content"] = extra
                 if tc.function and tc.function.name and not c["name"]:
                     c["name"] = tc.function.name
                 if tc.function and tc.function.arguments:
@@ -150,7 +207,8 @@ def _stream_message(messages, tool_schemas):
                     yield ("delta", delta.content)
     except (APIStatusError, APIConnectionError) as e:
         raise _wrap_error(e) from e
-    tool_calls = [{"id": c["id"] or f"call_{i}", "name": c["name"], "arguments": c["arguments"]}
+    tool_calls = [{"id": c["id"] or f"call_{i}", "name": c["name"], "arguments": c["arguments"],
+                   **({"extra_content": c["extra_content"]} if c.get("extra_content") else {})}
                   for i, c in sorted(calls.items())]
     yield ("message", content, tool_calls)
 
@@ -319,7 +377,8 @@ def _native_loop(messages, trace, out):
         if streamed:
             yield ("reset",)  # 模型先說了話又呼叫工具：清掉已顯示的文字
         messages.append({"role": "assistant", "content": content or "", "tool_calls": [
-            {"id": tc["id"], "type": "function", "function": {"name": tc["name"], "arguments": tc["arguments"]}}
+            {"id": tc["id"], "type": "function", "function": {"name": tc["name"], "arguments": tc["arguments"]},
+             **({"extra_content": tc["extra_content"]} if tc.get("extra_content") else {})}
             for tc in tool_calls]})
         for tc in tool_calls:
             yield ("status", TOOL_STATUS.get(tc["name"], "正在查詢…"))

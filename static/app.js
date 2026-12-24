@@ -134,11 +134,17 @@ function onEvent(e) {
       if (lastSpeaker !== "bot" || !botBubble) { botBubble = bubble("bot", "客服"); lastSpeaker = "bot"; }
       addText(botBubble, e.text);
       break;
-    case "interrupted":
+    case "interrupted": {
+      // Mark the reply only if the caller really cut it off (its audio was still playing)
+      const wasPlaying = sources.length > 0;
       stopPlayback();
-      if (botBubble) addText(botBubble, " …（被打斷）");
+      if (wasPlaying && botBubble && !botBubble.dataset.cut) {
+        addText(botBubble, " …（被打斷）");
+        botBubble.dataset.cut = "1";
+      }
       lastSpeaker = null;
       break;
+    }
     case "turn_complete":
       lastSpeaker = null;
       break;

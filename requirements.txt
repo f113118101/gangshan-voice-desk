@@ -1,7 +1,9 @@
 gradio>=6,<7
+fastapi>=0.115
+uvicorn[standard]>=0.30
 openai>=1.40
+google-genai>=1.20
 python-dotenv>=1.0
 edge-tts>=7.0
 opencc-python-reimplemented>=0.1.7
-google-genai>=1.20
 pytest>=8

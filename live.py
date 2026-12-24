@@ -31,11 +31,13 @@ VOICE_RULES = """
 
 ## 6. Voice line (this conversation is spoken, in real time)
 - You are talking on a voice line. Speak Taiwan Mandarin (台灣華語) in a warm, natural tone. If the caller speaks English, answer in English.
-- Keep every answer short: one to three spoken sentences. Never read lists, tables, markdown or source lines aloud.
+- Keep every answer short: one to three spoken sentences. Never read lists, tables or markdown aloud.
+- This overrides part 3: in voice mode NEVER say a source line such as (出處：…) or a file name. The screen shows the sources.
 - Say prices like 「四十元」, dates like 「十二月二十六日星期六」, and times like 「晚上七點」.
 - Phone numbers: repeat them digit by digit to confirm, for example 「零九一二、三四五、六七八，對嗎？」.
 - Names can be misheard: before a booking, spell back the name and ask the caller to confirm.
 - While you wait for a tool, you may say one short filler such as 「我幫您查一下」.
+- search_rules: put the caller's whole question in "query", with the who / what / which place, for example 「游泳池可以帶五歲小孩嗎 兒童入池規定」, never a single word like 「游泳池」. If nothing is found, try once more with other words before you say there is no data.
 - At the very start, greet the caller in one sentence: 「您好，這裡是岡山運動中心語音客服，請問需要什麼服務？」
 """
 
@@ -75,17 +77,45 @@ def _config():
 
 
 def _short(result):
-    """A small, safe summary of a tool result for the screen (no phone numbers or tokens)."""
+    """One readable line about a tool result for the screen (no phone numbers or tokens)."""
     if not isinstance(result, dict):
-        return str(result)[:200]
+        return str(result)[:120]
     if "error" in result:
-        return f"錯誤：{result['error']}"[:200]
+        return f"錯誤：{result['error']}"[:160]
     if result.get("found") is False:
         return "查無資料"
-    keys = [k for k in result if k not in ("confirm_token", "phone", "next_step", "text")]
-    if "results" in result and isinstance(result["results"], list):
-        return "、".join(f"{r.get('doc', '')}／{r.get('section', '')}" for r in result["results"][:3])
-    return "、".join(keys[:6])
+    status = result.get("status")
+    if status == "preview":
+        return "內容已整理好，等客人說「確認」"
+    if status in ("booked", "enrolled", "waitlisted"):
+        text = f"完成！編號 {result.get('booking_id', '?')}"
+        if result.get("enrollment_status") == "waitlist":
+            text += f"（候補第 {result.get('waitlist_position', '?')} 位）"
+        return text
+    if status == "cancelled":
+        return "已取消"
+    if result.get("transferred"):
+        return f"已轉接真人客服 · 案件 {result.get('case_id', '')}"
+    if "total" in result:
+        return f"合計 {result['total']} 元"
+    if result.get("cheapest_plan"):
+        return f"最划算：{result['cheapest_plan']}"
+    if isinstance(result.get("sessions"), list):
+        ss = result["sessions"]
+        if not ss:
+            return "沒有符合的場次"
+        first = ss[0]
+        return f"{len(ss)} 堂 · 最近 {first.get('date', '')} {first.get('start_time', '')}，剩 {first.get('spots_left', '?')} 位"
+    if isinstance(result.get("coaches"), list):
+        return f"{len(result['coaches'])} 位教練有空檔"
+    if isinstance(result.get("bookings"), list):
+        return f"{len(result['bookings'])} 筆預約"
+    if isinstance(result.get("results"), list):
+        rs = result["results"]
+        if rs and "doc" in rs[0]:  # rule search (RAG): which document and section
+            return "、".join(f"{r.get('doc', '')}／{r.get('section', '')}" for r in rs[:3])
+        return "、".join(f"{r.get('name', '')} {r.get('price', '')}元" for r in rs[:3])
+    return "完成"
 
 
 async def bridge(ws):
@@ -108,9 +138,7 @@ async def bridge(ws):
     async with client.aio.live.connect(model=LIVE_MODEL, config=_config()) as session:
         await send({"type": "ready", "model": LIVE_MODEL})
         # Ask the model to greet first, so the caller hears that the line is open.
-        await session.send_client_content(
-            turns=types.Content(role="user", parts=[types.Part(text="（來電已接通，請用一句話問候）")]),
-            turn_complete=True)
+        await session.send_realtime_input(text="（來電已接通，請用一句話問候）")
         state = {"last_user_audio": None, "first_audio_logged": False}
 
         async def upstream():
@@ -129,9 +157,7 @@ async def bridge(ws):
                     if data.get("type") == "hangup":
                         return
                     if data.get("type") == "text" and data.get("text"):  # typed message during the call
-                        await session.send_client_content(
-                            turns=types.Content(role="user", parts=[types.Part(text=data["text"])]),
-                            turn_complete=True)
+                        await session.send_realtime_input(text=data["text"])
 
         async def downstream():
             """Gemini -> browser: audio, live captions, tool calls."""
@@ -154,7 +180,7 @@ async def bridge(ws):
                     sc = r.server_content
                     if not sc:
                         continue
-                    if sc.interrupted:
+                    if sc.interrupted and state["last_user_audio"]:  # ignore the flag before the caller has spoken
                         await send({"type": "interrupted"})
                     if sc.input_transcription and sc.input_transcription.text:
                         # Gemini may write simplified characters: show Traditional Chinese (Taiwan)

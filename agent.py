@@ -37,7 +37,7 @@ MAX_STEPS = int(_env("MAX_STEPS", "6"))
 #           off_kwargs（extra_body chat_template_kwargs.enable_thinking=False，實測有效）
 #           off_prompt（system prompt 開頭加 /no_think，實測對 Furen-large 無效，保留供比較）
 THINKING = _env("THINKING", "default").lower()
-LLM_TIMEOUT_SEC = int(_env("LLM_TIMEOUT_SEC", "25"))
+LLM_TIMEOUT_SEC = int(_env("LLM_TIMEOUT_SEC", "15"))
 # Backup model: used when the main model (NKUST Furen-large) times out or fails.
 # Default: Gemini through its OpenAI-compatible endpoint, with the same GEMINI_API_KEY as the real-time mode.
 BACKUP_API_URL = _env("BACKUP_LLM_API_URL", "https://generativelanguage.googleapis.com/v1beta/openai/")

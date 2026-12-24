@@ -37,7 +37,9 @@ CSS = """
        border-radius: 18px; padding: 22px 28px; margin-bottom: 6px;}
 #hero h1 {color: white; margin: 0 0 4px 0; font-size: 1.9em;}
 #hero p {color: #e6f4ff; margin: 0;}
-#mic-card {border: 2px solid #1b7fbd; border-radius: 16px; padding: 10px;}
+#mic-card {border: 2px solid #1b7fbd !important; border-radius: 16px; padding: 6px; gap: 6px; box-shadow: none !important;}
+#mic-card > div, #mic-card .block {border: none !important; box-shadow: none !important; background: transparent;}
+#mic, #reply-audio {border: 1px solid #d6e4ef !important; border-radius: 12px !important;}
 #chat {border-radius: 16px;}
 .panel-title {font-weight: 700; font-size: 1.05em; margin-top: 4px;}
 #ex-row button {border-radius: 999px !important; font-size: 0.9em;}

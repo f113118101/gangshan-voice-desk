@@ -6,8 +6,7 @@
 
 ## Demo Video
 
-<!-- TODO: replace both VIDEO_IDs with the YouTube video ID, and write the real length. -->
-[![Watch the demo video (about 3 min)](https://img.youtube.com/vi/VIDEO_ID/hqdefault.jpg)](https://www.youtube.com/watch?v=VIDEO_ID)
+[![Watch the demo video (3 min 6 s)](https://img.youtube.com/vi/LkjdeCKkIzA/hqdefault.jpg)](https://www.youtube.com/watch?v=LkjdeCKkIzA)
 
 ## Screenshots
 
@@ -120,7 +119,7 @@ Notes:
   - [MDN AudioWorklet](https://developer.mozilla.org/en-US/docs/Web/API/AudioWorklet)
 - **Models and services**: NKUST iAI (Furen-large, Asr, Speaker, Embedding); Google Gemini (`gemini-3.8-live`, `gemini-3.1-flash-lite`); Microsoft Edge read-aloud voices through [edge-tts](https://github.com/rany2/edge-tts).
 - **Data**: made up by me for my midterm project. The center name is real, but all prices, classes, coaches, bookings, names and phone numbers are fake demo data.
-- **Voices**: the agent's voices are **synthetic** (Gemini "Kore" in the real-time mode, edge-tts zh-TW-HsiaoChenNeural in push-to-talk). The test caller audio in my tests was also made with edge-tts. <!-- TODO after recording: write whose voice the caller is in the demo video (e.g. "my own voice"). -->
+- **Voices**: the agent's voices are **synthetic** (Gemini "Kore" in the real-time mode, edge-tts zh-TW-HsiaoChenNeural in push-to-talk). The test caller audio in my tests was also made with edge-tts. In the demo video, the caller talking to the desk and the English narration are **my own voice**.
 - **Images and icons**: the screenshots and the architecture diagram are my own; the icons are emoji.
 - **Code from others**:
   - My own midterm project (agent, tools, RAG, database) is the base.

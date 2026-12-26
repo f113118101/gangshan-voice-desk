@@ -6,8 +6,7 @@
 
 ## 示範影片
 
-<!-- TODO：把兩個 VIDEO_ID 換成 YouTube 影片 ID -->
-[![觀看示範影片（約 3 分鐘）](https://img.youtube.com/vi/VIDEO_ID/hqdefault.jpg)](https://www.youtube.com/watch?v=VIDEO_ID)
+[![觀看示範影片（3 分 6 秒）](https://img.youtube.com/vi/LkjdeCKkIzA/hqdefault.jpg)](https://www.youtube.com/watch?v=LkjdeCKkIzA)
 
 ## 畫面截圖
 
@@ -113,7 +112,7 @@
   - [MDN AudioWorklet](https://developer.mozilla.org/en-US/docs/Web/API/AudioWorklet)
 - **模型與服務**：學校 iAI（Furen-large、Asr、Speaker、Embedding）；Google Gemini（`gemini-3.8-live`、`gemini-3.1-flash-lite`）；[edge-tts](https://github.com/rany2/edge-tts)。
 - **資料**：我期中專案自己編的。中心名稱是真的，但價格、課程、教練、預約、姓名、電話全部是假的示範資料。
-- **聲音**：客服的聲音是**合成語音**（即時模式是 Gemini Kore，一問一答是 edge-tts zh-TW-HsiaoChenNeural）；我測試用的客人語音也是 edge-tts 產生的。<!-- TODO 錄完影片後：寫影片裡客人的聲音是誰的（例如：我自己的聲音） -->
+- **聲音**：客服的聲音是**合成語音**（即時模式是 Gemini Kore，一問一答是 edge-tts zh-TW-HsiaoChenNeural）；我測試用的客人語音也是 edge-tts 產生的。示範影片裡跟客服對話的客人和英文旁白，都是**我自己的聲音**。
 - **圖片與圖示**：截圖和架構圖是我自己做的，圖示用 emoji。
 - **別人的程式碼**：
   - 以我自己的期中專案（Agent、工具、RAG、資料庫）為基礎。
